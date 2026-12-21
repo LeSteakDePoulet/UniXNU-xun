@@ -732,24 +732,20 @@ struct SdhciController {
     hostCtrl2 = r16(kHostControl2);
     clockCtrl = r16(kClockControl);
     if (enableDma) {
-      const bool wantAdma64 = (hostCtrl2 & kHost2Addr64Bit) != 0U || (caps0 & (1U << 28)) != 0U;
-      if (wantAdma64) {
-        w16(kHostControl2, hostCtrl2 | kHost2Ver4En | kHost2Addr64Bit);
-      }
-      hostCtrl2 = r16(kHostControl2);
-      // Use 16-byte Adma2Desc64 only when both V4_MODE and 64BIT_ADDR latch; otherwise
-      // clear 64BIT_ADDR and use 8-byte Adma2Desc32 (safe since DMA buffers are < 4 GiB).
-      useAdma64 = (hostCtrl2 & (kHost2Ver4En | kHost2Addr64Bit)) == (kHost2Ver4En | kHost2Addr64Bit);
-      if (!useAdma64 && (hostCtrl2 & kHost2Addr64Bit)) {
-        w16(kHostControl2, hostCtrl2 & ~kHost2Addr64Bit);
+      // allocateDmaBuffers() guarantees 32-bit physical addresses (< 4 GiB), so
+      // 32-bit ADMA2 (8-byte descriptors, Ver4/64-bit disabled) avoids SM6225
+      // sdhci-msm-v5 64-bit ADMA2 / 0-length-encoding quirks.
+      if (hostCtrl2 & (kHost2Ver4En | kHost2Addr64Bit)) {
+        w16(kHostControl2, hostCtrl2 & ~(kHost2Ver4En | kHost2Addr64Bit));
         hostCtrl2 = r16(kHostControl2);
       }
+      useAdma64 = false;
       SmmuResult smmu = configureSdhciSmmuBypass(kSdhci1StreamId);
       smmuCb = smmu.chosenCb;
       smmuFsr = smmu.fsr;
       if (smmu.bypassed && allocateDmaBuffers()) {
         useDma = true;
-        w8(kHostControl, (hostCtrl & ~kHostDmaMask) | (useAdma64 ? kHostDmaAdma64 : kHostDmaAdma32));
+        w8(kHostControl, (hostCtrl & ~kHostDmaMask) | kHostDmaAdma32);
         hostCtrl = r8(kHostControl);
       } else {
         useDma = false;
@@ -855,10 +851,12 @@ struct SdhciController {
     uint32_t descCount = 0;
     uint32_t off = 0;
     while (off < bytes) {
-      const uint32_t segLen = (bytes - off > 65536U) ? 65536U : (bytes - off);
+      // Cap each ADMA2 descriptor at 32 KiB so the 16-bit length field is always
+      // non-zero (avoids 0-encodes-64KiB length mismatch on SM6225 sdhci-msm-v5).
+      const uint32_t segLen = (bytes - off > 32768U) ? 32768U : (bytes - off);
       const bool isLast = (off + segLen == bytes);
       const uint16_t attr = kAdmaValid | kAdmaTran | (isLast ? kAdmaEnd : 0U);
-      const uint16_t encLen = static_cast<uint16_t>(segLen & 0xFFFFU);  // 0 encodes 64 KiB
+      const uint16_t encLen = static_cast<uint16_t>(segLen);
       if (useAdma64) {
         auto *desc = reinterpret_cast<Adma2Desc64 *>(admaBuf) + descCount;
         desc->attr = attr;
@@ -950,6 +948,13 @@ struct SdhciController {
         } else {
           ++dmaFallbacks;
           useDma = false;
+          w8(kHostControl, r8(kHostControl) & ~kHostDmaMask);
+          hostCtrl = r8(kHostControl);
+          uint32_t r1 = 0;
+          for (uint32_t wt = 0; wt < 1000U; ++wt) {
+            if (sendStatus(rca, &r1) && ((r1 >> 9) & 0xFU) == 4U) break;
+            IODelay(100);
+          }
           IOLog("NativeEmmc: ADMA2 failed int=0x%x err=0x%x adma=0x%x cmd=%u; falling back to PIO\n",
                 lastIntStatus, lastErrInt, admaErr, lastCmd);
         }
@@ -1113,6 +1118,13 @@ struct SdhciController {
           // Graceful runtime fallback to PIO if ADMA/SMMU fails on a board state.
           ++dmaFallbacks;
           useDma = false;
+          w8(kHostControl, r8(kHostControl) & ~kHostDmaMask);
+          hostCtrl = r8(kHostControl);
+          uint32_t r1 = 0;
+          for (uint32_t wt = 0; wt < 1000U; ++wt) {
+            if (sendStatus(rca, &r1) && ((r1 >> 9) & 0xFU) == 4U) break;
+            IODelay(100);
+          }
           IOLog("NativeEmmc: ADMA2 failed int=0x%x err=0x%x adma=0x%x cmd=%u; falling back to PIO\n",
                 lastIntStatus, lastErrInt, admaErr, lastCmd);
         }
