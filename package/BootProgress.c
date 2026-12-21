@@ -74,6 +74,14 @@ extern volatile uint64_t native_ufs_block_reads, native_ufs_verified_blocks;
 extern volatile uint64_t native_ufs_verify_ticks __attribute__((weak_import)), native_ufs_read_ticks __attribute__((weak_import));
 extern volatile uint64_t native_ufs_block_failures;
 extern volatile uint32_t native_ufs_integrity_failures, native_ufs_blocks_published;
+extern volatile int native_owner_cache_stage __attribute__((weak_import));
+extern volatile int native_owner_cache_status __attribute__((weak_import));
+extern volatile int native_owner_cache_mount_status __attribute__((weak_import));
+extern volatile int native_owner_cache_authorized __attribute__((weak_import));
+extern volatile int native_owner_cache_native_union __attribute__((weak_import));
+extern char native_owner_cache_device_path[64] __attribute__((weak_import));
+extern volatile int native_owner_data_stage __attribute__((weak_import));
+extern volatile int native_owner_data_status __attribute__((weak_import));
 extern volatile uint32_t native_ufs_probe_calls __attribute__((weak_import)), native_ufs_matched __attribute__((weak_import));
 extern volatile uint32_t native_ufs_root_step __attribute__((weak_import));
 extern const char *volatile native_ufs_root_failure __attribute__((weak_import));
@@ -442,6 +450,17 @@ static void draw(unsigned now) {
     snprintf(b,sizeof(b),"UFS TIME verify=%llu ms read=%llu ms verified=%llu blocks (%llu MiB) requests=%llu",
       vt*1000/freq,rt*1000/freq,blocks,blocks*4096>>20,__atomic_load_n(&native_ufs_block_reads,__ATOMIC_RELAXED));
     line(46,b,0xffffaa00);
+  }
+  if(&native_owner_cache_stage && &native_owner_cache_status && &native_owner_cache_mount_status) {
+    const char *cdev = (&native_owner_cache_device_path && native_owner_cache_device_path[0]) ? native_owner_cache_device_path : "-";
+    snprintf(b,sizeof(b),"CACHE st=%d err=%d mnt=%d auth=%d union=%d dev=%s | DATA st=%d err=%d",
+      native_owner_cache_stage, native_owner_cache_status, native_owner_cache_mount_status,
+      &native_owner_cache_authorized ? native_owner_cache_authorized : -1,
+      &native_owner_cache_native_union ? native_owner_cache_native_union : -1,
+      cdev,
+      &native_owner_data_stage ? native_owner_data_stage : -1,
+      &native_owner_data_status ? native_owner_data_status : -1);
+    line(47,b,0xff00ffff);
   }
   snprintf(b,sizeof(b),"MEM totalMiB=%llu free4K=%u active=%u inactive=%u wired=%u speculative=%u",
     max_mem>>20,vm_page_free_count,vm_page_active_count,vm_page_inactive_count,

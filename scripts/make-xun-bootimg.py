@@ -102,7 +102,7 @@ def emit_streq(a: Asm, ptr_reg: int, target_str_label: str, fail_label: str) -> 
     a.bcond(1, loop)
 
 
-def build_shim(ramdisk_size: int) -> bytes:
+def build_shim(ramdisk_size: int, image_size: int = 0x04000000) -> bytes:
     a = Asm()
     a.emit(0xAA0003F3)  # mov x19, x0 (preserve incoming FDT pointer)
     a.emit(0x10000014)  # adr x20, . (load_base + 0x44)
@@ -240,7 +240,7 @@ def build_shim(ramdisk_size: int) -> bytes:
     shim = bytearray(SHIM_SIZE)
     struct.pack_into("<II", shim, 0x00, 0x14000010, 0x00000000)
     struct.pack_into("<Q", shim, 0x08, 0x0)         # text_offset = 0
-    struct.pack_into("<Q", shim, 0x10, 0x04000000)  # image_size = 64 MiB
+    struct.pack_into("<Q", shim, 0x10, image_size)  # rounded kernel image_size (avoids ABL 64 MiB Invalid Parameter)
     struct.pack_into("<Q", shim, 0x18, 0xA)         # flags = 0xa
     shim[0x38:0x3C] = b"ARM\x64"
     assert 0x40 + len(body) <= SHIM_SIZE
@@ -269,11 +269,13 @@ def main() -> None:
         raise SystemExit(f"Invalid DTB: {args.dtb}")
 
     ramdisk = args.ramdisk.read_bytes() if args.ramdisk else b""
-    shim = build_shim(len(ramdisk))
+    image_size = max(0x01000000, (SHIM_SIZE + FD_SIZE + len(ramdisk) + len(dtb) + 0xFFFFF) & ~0xFFFFF)
+    shim = build_shim(len(ramdisk), image_size=image_size)
     kernel = shim + fd + ramdisk + dtb
 
     hdr = bytearray(4096)
-    struct.pack_into("<8sIIII4II", hdr, 0, b"ANDROID!", len(kernel), 0, 0, 1584, 0, 0, 0, 0, 4)
+    os_ver = 0x220001AB  # matches stock xun v4 boot header
+    struct.pack_into("<8sIIII4II", hdr, 0, b"ANDROID!", len(kernel), 0, os_ver, 1584, 0, 0, 0, 0, 4)
     struct.pack_into("<I", hdr, 44 + 1536, 0)
 
     k_padded = kernel + b"\x00" * (-len(kernel) % 4096)
@@ -289,7 +291,7 @@ def main() -> None:
         "ramdisk_address": hex(INITRD_ADDR) if ramdisk else "0x0",
         "header_version": 4,
         "text_offset": "0x0",
-        "image_size": "0x4000000",
+        "image_size": hex(image_size),
         "image_sha256": sha256_bytes(image),
         "image_bytes": len(image),
         "fd_sha256": sha256_bytes(fd),
