@@ -414,6 +414,43 @@ rpm_obj = OUT / 'RpmGlink.o'
 run([str(rpm_source) if str(arg) == str(source) else str(rpm_obj) if str(arg) == str(OUT / 'LegacyDisplayProbe.o') else arg for arg in cmd],
     cwd=r['directory'])
 
+battery_source = kit_file('XunBattery.cpp')
+battery_obj = OUT / 'XunBattery.o'
+run([str(battery_source) if str(arg) == str(source) else str(battery_obj) if str(arg) == str(OUT / 'LegacyDisplayProbe.o') else arg for arg in cmd] + touch_inc,
+    cwd=r['directory'])
+
+gpu_inc = [
+    '-I', str(ROOT / 'drivers/Adreno610'),
+    '-I', str(ROOT / 'kits/AdrenoPM4'),
+    '-I', str(ROOT / 'kits/ArmSmmu4K'),
+]
+gpu_source = kit_file('GpuProbe.cpp')
+gpu_obj = OUT / 'GpuProbe.o'
+run([str(gpu_source) if str(arg) == str(source) else str(gpu_obj) if str(arg) == str(OUT / 'LegacyDisplayProbe.o') else arg for arg in cmd] + gpu_inc,
+    cwd=r['directory'])
+
+# Embed local gitignored Adreno 610 firmware blobs (a610_zap.elf, a630_sqe.fw) if present.
+gpu_fw_c = OUT / 'XunGpuFirmware.c'
+def _emit_blob(name, candidates):
+    data = b''
+    for p in candidates:
+        if p.exists():
+            data = p.read_bytes()
+            print(f'Embedded {name}: {p} ({len(data)} bytes)')
+            break
+    if not data:
+        return f'const unsigned char {name}[] = {{0}};\nconst unsigned int {name}_size = 0u;\n'
+    rows = []
+    for off in range(0, len(data), 16):
+        rows.append('  ' + ', '.join(f'0x{b:02x}' for b in data[off:off + 16]) + ',')
+    return f'const unsigned char {name}[] = {{\n' + '\n'.join(rows) + f'\n}};\nconst unsigned int {name}_size = {len(data)}u;\n'
+dev_root = Path(os.environ.get('UNIXNU_DEVICE') or ROOT)
+gpu_fw_c.write_text(
+    '// Generated local Adreno 610 firmware table (not tracked in git).\n'
+    + _emit_blob('tb128fu_gpu_zap', [ROOT / '.cache/xun-firmware/a610_zap.elf', dev_root / '.cache/xun-firmware/a610_zap.elf', ROOT / 'firmware/a610_zap.elf'])
+    + _emit_blob('tb128fu_gpu_sqe', [ROOT / '.cache/xun-firmware/a630_sqe.fw', dev_root / '.cache/xun-firmware/a630_sqe.fw', ROOT / 'firmware/a630_sqe.fw'])
+)
+
 print(run(['python3', ROOT / 'scripts/gen-xun-touch-firmware.py'], text=True), end='')
 c_recipe = json.loads((ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_exec.o.json').read_text().strip().rstrip(','))
 c_cmd = []
@@ -434,9 +471,11 @@ while j < len(c_args):
 c_cmd += ['-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter'] + touch_inc
 touch_c_sources = [
     kit_file('GeniSpi.c'),
+    kit_file('GeniI2c.c'),
     kit_file('Fts8203.c'),
     kit_file('NvtProtocol.c'),
     ROOT / 'build/native-touch/XunTouchFirmware.c',
+    gpu_fw_c,
 ]
 touch_c_objs = []
 for c_src in touch_c_sources:
@@ -462,7 +501,7 @@ require(code((keyevents / 'NativeKeyStoreEvents.o').read_bytes(), macho((keyeven
 run(['xcrun', 'ar', 'rcs', archive,
      late, OUT / 'original-bindings.o', OUT / 'LegacyDisplayProbe.o',
      keystore_obj, keyevents_late,
-     hid_obj, touch_obj, touch_probe_obj, buttons_obj, rpm_obj, *touch_c_objs,
+     hid_obj, touch_obj, touch_probe_obj, buttons_obj, rpm_obj, battery_obj, gpu_obj, *touch_c_objs,
      hid_dir / 'NativeHidInput.late.o', hid_dir / 'hid-original-bindings.o'])
 
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeGOPPresenter'], text=True), end='')
@@ -502,6 +541,18 @@ sources = [
 ]
 
 # Force Make to relink mach.development.bcm2837.unstripped in Pass 2 with the full display archive.
+# Also mirror libAdreno610.a + NativeAdrenoAccelerator.late.o to build/adreno740/libAdreno740.a for build-xnu-4k-baseline.sh.
+a610 = ROOT / 'build/adreno610/libAdreno610.a'
+if a610.exists():
+    a740_dir = ROOT / 'build/adreno740'
+    a740_dir.mkdir(parents=True, exist_ok=True)
+    a740 = a740_dir / 'libAdreno740.a'
+    shutil.copyfile(a610, a740)
+    accel_dir = ROOT / 'build/adreno740-accelerator'
+    for extra in ('NativeAdrenoAccelerator.late.o', 'original-bindings.o'):
+        p = accel_dir / extra
+        if p.exists():
+            run(['xcrun', 'ar', 'rcs', a740, p])
 unstripped = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped'
 unstripped.unlink(missing_ok=True)
 

@@ -64,6 +64,8 @@ archives = [
   "build-link-stubs.py",
   "build-boot-progress.py",
   "build-platform-power.py",
+  "build-adreno610.py",
+  "build-adreno740-accelerator.py --component Adreno610",
   "build-gop-legacy-display.py",
 ]
 
@@ -186,6 +188,7 @@ kernel_args = [
   "-no_slto_panic",
   "ml-timeout-lock-panic-scale=40",
   "native-emmc-root=1",
+  "xun-emmc-hs400=1",
   "sheng-data-persist=2",
   "boot-progress=2",
   "boot-payload-release=1",
@@ -212,6 +215,8 @@ kernel_args = [
   "xun-touch-flip=1",
   "buttons=1",
   "touch=5",
+  "battery=1",
+  "tb128fu-gpu=8",
   "sheng-disable-watchdogd=1",
   "sheng-disable-jobs=com.apple.identityservicesd,com.apple.locationd,com.apple.CommCenter,com.apple.bluetoothd,com.apple.PerfPowerServices,com.apple.iomfb_fdr_loader,com.apple.iconservicesagent",
 ]

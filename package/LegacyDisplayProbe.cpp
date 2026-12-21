@@ -547,6 +547,7 @@ extern void native_hid_input_probe(void);
 extern void native_keystore_probe(void);
 extern void native_touch_probe(void);
 extern void xun_buttons_probe(void);
+extern void xun_battery_probe(void);
 extern void tb128fu_gpu_probe(void);
 extern void tb128fu_usb_probe(void);
 extern "C" int xun_rpm_boost_clocks(void) __attribute__((weak_import));
@@ -572,6 +573,8 @@ void native_legacy_display_late_probe(void) {
     native_hid_input_probe();
     xun_buttons_probe();
     native_touch_probe();
+    xun_battery_probe();
+    tb128fu_gpu_probe();
     IOService *display=pendingLegacyDisplay;if(!display)return;pendingLegacyDisplay=nullptr;
     native_legacy_surface_status=OSKextLoadKextWithIdentifier("com.apple.iokit.IOSurface");
     OSDictionary *matching=IOService::nameMatching("IOCoreSurfaceRoot");

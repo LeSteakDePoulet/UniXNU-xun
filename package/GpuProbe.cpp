@@ -399,7 +399,7 @@ ScmRes scmCallLoop(uint64_t fn, uint64_t arginfo, uint64_t p0, uint64_t p1, uint
 constexpr uint64_t kScmPil(uint32_t cmd) {return 0x42000000u | (0x02u << 8) | cmd;}
 constexpr uint64_t kScmIsCallAvail = 0x42000601;
 constexpr uint32_t kGpuPasId = 13;                     // DT qcom,kgsl-hyp qcom,pas-id
-constexpr uint64_t kZapPhys = 0x55615000, kZapBytes = 0x2000;   // DT gpu_region@55615000, no-map
+constexpr uint64_t kZapPhys = 0x55B15000, kZapBytes = 0x2000;   // DT gpu_region@55B15000 (verified on xun), no-map
 
 bool tzQueries(Session &s) {
     mark(s, 40);
