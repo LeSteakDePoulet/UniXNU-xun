@@ -94,8 +94,8 @@ jobs:
 
   build-xnu:
     name: Build 4K XNU Kernel & Device Tree (iPadOS 17.7.11)
-    # macos-15 (macos-26 currently times out in queue after 15m on forks)
-    runs-on: macos-15
+    # macos-26 carries Xcode 26 / Clang 20+ required for -Wno-unnecessary-virtual-specifier
+    runs-on: macos-26
     timeout-minutes: 180
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
