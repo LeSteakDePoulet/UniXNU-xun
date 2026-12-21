@@ -51,7 +51,8 @@ volatile uint32_t native_touch_auto_done;
 
 namespace {
 constexpr uint32_t kFtsRawWidth = XUN_PANEL_WIDTH, kFtsRawHeight = XUN_PANEL_HEIGHT;
-constexpr int kHidAxisMaxX = 12000, kHidAxisMaxY = 19200;
+// Must match ShengHidInput / TouchState.cpp logical digitizer axes (0..30480 x 0..20320).
+constexpr int kHidAxisMaxX = 30480, kHidAxisMaxY = 20320;
 constexpr uint32_t kIntrCfg = 0x8, kIntrStatus = 0xc;
 constexpr uint32_t kIntrFallingLatch = (1u << 4) | (2u << 2) | (1u << 1);
 constexpr uint32_t kProbeHz = 1000000u;
