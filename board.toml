@@ -209,6 +209,7 @@ kernel_args = [
   "offline-hid-input=1",
   "offline-hid-home=1",
   "touch-hid=1",
+  "xun-touch-flip=1",
   "buttons=1",
   "touch=5",
   "sheng-disable-watchdogd=1",
