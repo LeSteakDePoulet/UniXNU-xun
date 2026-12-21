@@ -50,7 +50,9 @@ volatile uint32_t native_touch_auto_done;
 }
 
 namespace {
-constexpr uint32_t kFtsRawWidth = XUN_PANEL_WIDTH, kFtsRawHeight = XUN_PANEL_HEIGHT;
+// FT8203 firmware reports raw coordinates in 1536x2400 space (verified on Redmi Pad SE m84 panel;
+// overrideable via xun-touch-w / xun-touch-h boot args).
+constexpr uint32_t kFtsRawWidth = 1536, kFtsRawHeight = 2400;
 // Must match drivers/ShengHidInput/NativeHidInput.cpp:300 (transformCoordinate 12000 x 19200).
 constexpr int kHidAxisMaxX = 12000, kHidAxisMaxY = 19200;
 constexpr uint32_t kIntrCfg = 0x8, kIntrStatus = 0xc;
