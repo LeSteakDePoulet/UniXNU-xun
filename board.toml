@@ -154,7 +154,7 @@ kernel_compression = "none"
 # trust cache and Data seed. DarwinBoot is part of the firmware volume.
 [payload]
 volume = "XUNESP"
-size_mib = 55
+size_mib = 76
 timeout = 2
 loader = "firmware"
 title = "iPadOS 17.7.11 (xun)"
@@ -174,10 +174,8 @@ trust_cache_sha256 = [
 # through the bridge, which reads and writes no hardware. sheng-data-persist=2 keeps the 8 GiB packed Data seed writable
 # through the userdata store window (a seed above 2 GiB has no volatile backing).
 kernel_args = [
-  "-progress",
   "debug=0x14e",
   "kt_fixed_zones=120",
-  "armcpu-diagnostics=1",
   "smp=1",
   "armcpu-edge=1",
   "armcpu-self-ipi=1",
@@ -196,8 +194,6 @@ kernel_args = [
   "tb128fu-cpufreq=1",
   "vsync=60",
   "vsync-fixed=1",
-  "sheng-vsync=60",
-  "sheng-vsync-fixed=1",
   "offline-mobile-graphics-load=1",
   "offline-legacy-register=1",
   "offline-legacy-phase=4",
@@ -212,13 +208,16 @@ kernel_args = [
   "offline-hid-input=1",
   "offline-hid-home=1",
   "touch-hid=1",
-  "xun-touch-flip=1",
   "buttons=1",
   "touch=5",
   "battery=1",
-  "tb128fu-gpu=8",
+  "tb128fu-gpu=9",
+  "gpu-addon=1",
+  "sheng-fb-gpu=1",
+  "fb-gpu=1",
+  "tu-debug=nocb,noconform,sysmem",
   "sheng-disable-watchdogd=1",
-  "sheng-disable-jobs=com.apple.identityservicesd,com.apple.locationd,com.apple.CommCenter,com.apple.bluetoothd,com.apple.PerfPowerServices,com.apple.iomfb_fdr_loader,com.apple.iconservicesagent",
+  "sheng-disable-jobs=com.apple.identityservicesd,com.apple.locationd,com.apple.CommCenter,com.apple.bluetoothd,com.apple.PerfPowerServices,com.apple.iomfb_fdr_loader",
 ]
 
 [payload.adt]

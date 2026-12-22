@@ -92,6 +92,8 @@ extern volatile int32_t xun_battery_stats[12] __attribute__((weak_import));
 extern volatile unsigned tb128fu_gpu_stage_req __attribute__((weak_import)), tb128fu_gpu_stage_done __attribute__((weak_import)), tb128fu_gpu_step __attribute__((weak_import));
 extern volatile int tb128fu_gpu_error __attribute__((weak_import));
 extern char tb128fu_gpu_rows[16][120] __attribute__((weak_import));
+extern volatile int native_gpu_addon_stage __attribute__((weak_import)), native_gpu_addon_status __attribute__((weak_import));
+extern volatile int native_gpu_addon_files __attribute__((weak_import)), native_gpu_addon_written __attribute__((weak_import)), native_gpu_addon_error __attribute__((weak_import));
 extern unsigned int vm_page_free_count;
 extern unsigned int vm_page_active_count,vm_page_inactive_count,vm_page_wire_count,vm_page_speculative_count;
 extern uint64_t max_mem;
@@ -474,8 +476,13 @@ static void draw(unsigned now) {
     line(33,b,0xff66ff66);
   }
   if(&tb128fu_gpu_stage_req && tb128fu_gpu_stage_req) {
-    snprintf(b,sizeof(b),"GPU st=%u/%u step=%u err=%d | %.80s",
+    snprintf(b,sizeof(b),"GPU st=%u/%u step=%u err=%d | ADDON st=%d rc=%d f=%d w=%d e=%d | %.50s",
       tb128fu_gpu_stage_done, tb128fu_gpu_stage_req, tb128fu_gpu_step, tb128fu_gpu_error,
+      &native_gpu_addon_stage ? native_gpu_addon_stage : -1,
+      &native_gpu_addon_status ? native_gpu_addon_status : -1,
+      &native_gpu_addon_files ? native_gpu_addon_files : -1,
+      &native_gpu_addon_written ? native_gpu_addon_written : -1,
+      &native_gpu_addon_error ? native_gpu_addon_error : -1,
       &tb128fu_gpu_rows ? tb128fu_gpu_rows[0] : "");
     line(34,b,0xffff66ff);
   }

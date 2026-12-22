@@ -11,8 +11,12 @@
 #include <IOKit/IOTimerEventSource.h>
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/pwr_mgt/IOPMPowerSource.h>
+#include <IOKit/pwr_mgt/IOPM.h>
 #include <libkern/c++/OSBoolean.h>
+#include <libkern/c++/OSDictionary.h>
+#include <libkern/c++/OSNumber.h>
 #include <libkern/c++/OSSharedPtr.h>
+#include <libkern/c++/OSSymbol.h>
 #include <kern/thread.h>
 #include <pexpert/pexpert.h>
 
@@ -256,7 +260,25 @@ void XunBattery::pollOnce() {
     setExternalConnected(external);
     setExternalChargeCapable(external);
     setIsCharging(isCharging);
+    setProperty("AppleRawExternalConnected", external ? kOSBooleanTrue : kOSBooleanFalse);
     setProperty("FullyCharged", full ? kOSBooleanTrue : kOSBooleanFalse);
+    if (OSDictionary *adapter = OSDictionary::withCapacity(4)) {
+        const uint32_t fam = external ? 0xe000400au : 0u;  // kIOPSPowerAdapterFamilyUSB
+        if (OSNumber *n = OSNumber::withNumber(fam, 32)) {
+            adapter->setObject(kIOPMPSAdapterDetailsFamilyKey, n);
+            n->release();
+        }
+        if (external) {
+            if (OSNumber *n = OSNumber::withNumber(10ULL, 32)) { adapter->setObject(kIOPMPSAdapterDetailsWattsKey, n); n->release(); }
+            if (OSNumber *n = OSNumber::withNumber(5000ULL, 32)) { adapter->setObject(kIOPMPSAdapterDetailsVoltage, n); n->release(); }
+            if (OSNumber *n = OSNumber::withNumber(2000ULL, 32)) { adapter->setObject(kIOPMPSAdapterDetailsAmperageKey, n); n->release(); }
+        }
+        if (const OSSymbol *key = OSSymbol::withCString(kIOPMPSAdapterDetailsKey)) {
+            setPSProperty(key, adapter);
+            key->release();
+        }
+        adapter->release();
+    }
     if (okSoc) {
         setCurrentCapacity(soc);
         setMaxCapacity(100u);
